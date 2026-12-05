@@ -154,4 +154,8 @@ node tools/gen-terrain-grid.mjs
 
 ## 规则文档
 
-完整游戏机制、数值与修复清单见 [`游戏机制与规则.md`](游戏机制与规则.md)。
+完整游戏机制与数值见 [`游戏机制与规则.md`](游戏机制与规则.md)。
+
+## 致谢
+
+本项目的玩法概念、像素地图与角色素材（`gentle-obj.png`、`32x32folk.png` 等）来自 [a16z-infra/ai-town](https://github.com/a16z-infra/ai-town)，在此基础之上用 Rust 后端 + 原生 Web 前端重写实现。感谢 [a16z-infra](https://github.com/a16z-infra) 的优秀开源原作。
