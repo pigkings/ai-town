@@ -1,0 +1,43 @@
+# ---- 密钥与运行时隐私（绝不入库）----
+# LLM 配置含真实 API key，新用户从 llm-config.example.json 复制改名后填写
+rust-server/data/llm-config.json
+*.env.local
+.env.local
+.env
+*.pem
+*.key
+
+# ---- 存档与用户数据（隐私 + 体积，本地保留不入库）----
+rust-server/data/saves/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# ---- Rust 编译产物 ----
+rust-server/target/
+target/
+
+# ---- 个人工具目录 ----
+.codeartsdoer/
+.workbuddy/
+.arts/
+.vscode/
+.idea/
+
+# ---- 临时/回收站/日志 ----
+.tmp/
+.tmp-e2e*/
+.Trash-0/
+nohup.out
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---- 杂项 ----
+.DS_Store
+Thumbs.db
+node_modules/
+coverage/
+dist/

@@ -1,0 +1,7 @@
+{
+  "base_url": "https://your-openai-compatible-endpoint.example.com/v1",
+  "api_key": "sk-your-api-key-here",
+  "model": "your-model-name",
+  "features": { "dialog": true, "diary": true, "strategy": true, "event": true },
+  "reasoning_effort": "low"
+}

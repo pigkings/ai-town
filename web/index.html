@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>期货小镇 · Futures Town</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a14806' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="brand"><span class="logo" data-ic="town"></span><div><b>期货小镇</b><small>PIXEL EDITION · Rust Engine</small></div></div>
+    <div id="marketStatus" class="market-status">加载中…</div>
+    <div class="controls" id="liveControls">
+      <button id="btnJoin" class="ctl wide" title="加入游戏，和 AI 交易员同场竞技"><span data-ic="plus"></span>加入游戏</button>
+      <button id="btnMe" class="ctl wide hidden" title="我的账户（现货 / 期货下单）"><span data-ic="player"></span>我的账户</button>
+      <button id="btnReplay" class="ctl" title="回放当前存档" data-ic="history"></button>
+      <button id="btnSaves" class="ctl" title="存档管理" data-ic="folder"></button>
+      <button id="btnSettings" class="ctl" title="设置：交易员性格 / AI 大模型" data-ic="settings"></button>
+      <button id="btnReset" class="ctl danger" title="重置世界" data-ic="reset"></button>
+    </div>
+  </header>
+
+  <div id="llmBanner" class="llm-banner hidden"></div>
+
+  <!-- 回放控制条：只在回放模式显示（正常进程隐藏暂停/速度/单步） -->
+  <div id="replayBar" class="replay-bar hidden">
+    <div class="rp-info">
+      <span class="rp-ic" data-ic="history"></span>
+      <b id="rpName">回放</b>
+      <span id="rpPos" class="rp-pos">—</span>
+    </div>
+    <div class="rp-progress"><i id="rpBarFill"></i></div>
+    <div class="controls">
+      <button id="rpPrev" class="ctl" title="上一帧" data-ic="stepBack"></button>
+      <button id="rpPlay" class="ctl" title="暂停回放" data-ic="pause"></button>
+      <button id="rpStep" class="ctl" title="单步推进" data-ic="step"></button>
+      <select id="rpSpeed" class="ctl" title="回放速度">
+        <option value="1">1×</option><option value="4">4×</option><option value="16">16×</option><option value="60">60×</option>
+      </select>
+      <button id="rpEnd" class="ctl wide" title="一步跳到存档最后一帧"><span data-ic="skipEnd"></span>一步到存档最后</button>
+      <button id="rpExit" class="ctl danger" title="退出回放" data-ic="close"></button>
+    </div>
+  </div>
+
+  <!-- 市场机制状态条 -->
+  <div id="mechanicsBar" class="mechanics-bar"></div>
+
+  <div class="main-grid">
+    <!-- 左侧：像素小镇 -->
+    <section class="panel town-panel">
+      <div class="panel-head"><h2><span data-ic="town"></span>小镇实景</h2><div class="head-actions"><span id="weatherBadge" class="badge">晴天</span><button id="btnFullscreen" class="ctl small" title="全屏展示小镇实景" data-ic="fullscreen"></button></div></div>
+      <div class="town-wrap">
+        <canvas id="town"></canvas>
+        <div id="speechLayer" class="speech-layer"></div>
+        <div class="cam-hint">拖拽平移 · 滚轮缩放 · 点击居民</div>
+      </div>
+      <div class="legend">
+        <span><i class="dot l1"></i>小屋</span><span><i class="dot l3"></i>洋房</span>
+        <span><i class="dot l5"></i>庄园</span><span><i class="dot homeless"></i>流浪</span>
+        <span><i class="dot nanny"></i>保姆</span>
+      </div>
+    </section>
+
+    <!-- 中间：行情 + 交易员 -->
+    <section class="panel market-panel">
+      <div class="panel-head"><h2><span data-ic="chart"></span>行情面板</h2><div class="head-actions"><button id="btnChartMode" class="ctl small" title="切换行情图表：分时（逐 tick）/ 日K线（按日 OHLC）">日K</button><span id="cycleBadge" class="badge">第 1 月合约</span></div></div>
+      <div id="indexChart" class="chart-box"><svg viewBox="0 0 600 120" preserveAspectRatio="none"></svg></div>
+      <div id="indexTabs" class="index-tabs"></div>
+      <div class="price-head"><span></span><span>品种</span><span>最新价</span><span>涨跌</span><span>基差</span></div>
+      <div id="priceTable" class="price-table"></div>
+      <div class="panel-head sub"><h2><span data-ic="traders"></span>交易员</h2><span class="hint">点击查看详情</span></div>
+      <div id="traderList" class="trader-list"></div>
+    </section>
+
+    <!-- 右侧：公告 + 对话 -->
+    <section class="panel side-panel">
+      <div class="panel-head"><h2><span data-ic="news"></span>小镇公告</h2><button id="btnEvent" class="ctl small">注入事件</button></div>
+      <div id="eventFeed" class="event-feed"></div>
+      <div class="panel-head sub"><h2><span data-ic="chat"></span>交易员对话</h2><button id="llmStatus" class="badge small clickable" title="点击配置对话 AI 大模型"></button></div>
+      <div id="chatFeed" class="chat-feed"></div>
+      <div class="chat-input"><input id="chatText" placeholder="输入问题，让交易员点评…"><button id="btnChat">发送</button></div>
+    </section>
+  </div>
+
+  <!-- 底部：净资产排行 -->
+  <section class="panel rank-panel">
+    <div class="panel-head"><h2><span data-ic="rank"></span>净资产排行</h2><span id="dayBadge" class="badge">第 1 交易日</span></div>
+    <div id="rankChart" class="rank-chart"></div>
+  </section>
+
+  <!-- 交易员详情弹窗 -->
+  <div id="detailModal" class="modal hidden">
+    <div class="modal-content wide">
+      <button id="closeModal" class="modal-close" data-ic="close"></button>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- 事件注入弹窗 -->
+  <div id="eventModal" class="modal hidden">
+    <div class="modal-content">
+      <button id="closeEventModal" class="modal-close" data-ic="close"></button>
+      <h2><span data-ic="event"></span>注入市场事件</h2>
+      <p class="hint">填写事件内容：冲击作用于所选品种，正数利多、负数利空。</p>
+      <div class="form-row"><label>标题</label><div class="field">
+        <input id="evTitle" value="行业利好政策" placeholder="例如：行业利好政策、交易所降费">
+        <div class="field-note">事件名称，显示在公告栏</div>
+      </div></div>
+      <div class="form-row"><label>描述</label><div class="field">
+        <input id="evDesc" value="国家出台产业扶持政策，相关品种应声上涨。" placeholder="例如：国家出台产业扶持政策，相关品种应声上涨。">
+        <div class="field-note">一句话说明事件背景，让居民有话可聊</div>
+      </div></div>
+      <div class="form-row"><label>目标品种</label><div class="field">
+        <select id="evCommodity" title="选择受事件影响的品种"></select>
+        <div class="field-note">冲击只作用于这个品种</div>
+      </div></div>
+      <div class="form-row"><label>冲击</label><div class="field">
+        <input id="evImpact" type="number" step="0.01" value="0.14" placeholder="正数利多、负数利空，如 0.14 表示涨 14%">
+        <div class="field-note">+ 上涨 / − 下跌，单品种每日累计上限 ±25%（即 ±0.25）</div>
+      </div></div>
+      <div class="form-row"><label>持续天数</label><div class="field">
+        <input id="evDays" type="number" value="5" placeholder="3~7 天，例如 5">
+        <div class="field-note">宣布时释放 30%，其余在持续期内逐步释放</div>
+      </div></div>
+      <div class="form-row"><label>情绪</label><div class="field">
+        <input id="evSentiment" type="number" value="6" placeholder="正数提振、负数打击，例如 6">
+        <div class="field-note">影响交易员情绪，建议 −8 ~ +8</div>
+      </div></div>
+      <button id="btnInject" class="primary">注入事件</button>
+    </div>
+  </div>
+
+  <!-- 存档管理弹窗 -->
+  <div id="saveModal" class="modal hidden">
+    <div class="modal-content wide">
+      <button id="closeSaveModal" class="modal-close" data-ic="close"></button>
+      <h2><span data-ic="folder"></span>存档管理</h2>
+      <p class="hint">每个存档独立保存世界状态、地图坐标、行情历史、事件与对话。切换存档会先保存当前进度；存档可导出为 .db 备份，也可导入别人的存档继续玩。</p>
+      <div class="save-new">
+        <input id="saveName" placeholder="新存档名称，例如：牛市场景">
+        <button id="btnSaveNew" class="primary"><span data-ic="plus"></span>新建存档</button>
+        <button id="btnImportSave" class="ctl wide" title="上传 .db 存档文件"><span data-ic="upload"></span>导入存档</button>
+        <input id="importFile" type="file" accept=".db,application/octet-stream" hidden>
+      </div>
+      <div id="saveList" class="save-list"></div>
+    </div>
+  </div>
+
+  <!-- 设置界面屏蔽罩：设置弹窗打开时压暗+模糊背后画面（z-45 低于 #setupModal 的 50），显隐由 app.js 同步 -->
+  <div id="setupShield" class="hidden"></div>
+
+  <!-- 开局向导 / 设置弹窗：内容（交易员名单、AI 配置、开始游戏）由 app.js 的 Setup 渲染 -->
+  <div id="setupModal" class="modal hidden">
+    <div class="modal-content wide setup">
+      <button id="closeSetupModal" class="modal-close" data-ic="close"></button>
+      <h2 id="setupTitle"></h2>
+      <p id="setupIntro" class="hint"></p>
+      <span id="setupPauseBadge" class="badge hidden">游戏已暂停，保存或关闭后恢复</span>
+      <div id="setupSteps" class="setup-steps"></div>
+      <div id="setupBody"></div>
+      <div id="setupFoot" class="setup-foot"></div>
+    </div>
+  </div>
+
+  <!-- 加入游戏 -->
+  <div id="joinModal" class="modal hidden">
+    <div class="modal-content">
+      <button id="closeJoinModal" class="modal-close" data-ic="close"></button>
+      <h2><span data-ic="player"></span>加入小镇</h2>
+      <p class="hint">你会成为小镇里的一位交易员，和各位 AI 交易员同场交易：起始现金 30 万、一间 1 级小屋（库容 6）、4 天口粮，同样是 T+0、可做多可做空。加入后游戏节奏切到 <b>60 秒/tick</b>（约 60 分钟一个交易日）。</p>
+      <div class="form-row"><label>昵称</label><div class="field">
+        <input id="joinName" placeholder="例如：老张" maxlength="12">
+        <div class="field-note">显示在小镇头顶与排行榜上，最多 12 个字</div>
+      </div></div>
+      <div class="settings-actions">
+        <button id="btnDoJoin" class="primary"><span data-ic="check"></span>加入游戏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的账户：现货 / 期货下单 -->
+  <div id="meModal" class="modal hidden">
+    <div class="modal-content wide">
+      <button id="closeMeModal" class="modal-close" data-ic="close"></button>
+      <h2><span data-ic="player"></span>我的账户 <span id="meName" class="me-name"></span></h2>
+      <div id="meStats" class="detail-grid"></div>
+      <div class="detail-section"><h3>现货（自家仓库）</h3>
+        <div class="trade-form">
+          <select id="meSpotCommodity" title="品种"></select>
+          <input id="meSpotQty" type="number" step="0.001" min="0" placeholder="数量（单位）">
+          <button id="meSpotBuy" class="primary">买入入库</button>
+          <button id="meSpotSell" class="ctl">卖出出库</button>
+        </div>
+        <div class="field-note">现货买入直接进自家仓库、占住房库容；卖出把库存换成现金。数量按物资单位（如 0.5、1.2）。</div>
+      </div>
+      <div class="detail-section"><h3>期货挂单</h3>
+        <div class="trade-form">
+          <select id="meFutCommodity" title="品种"></select>
+          <select id="meFutSide" title="方向">
+            <option value="buy">买入（做多 / 平空）</option>
+            <option value="sell">卖出（开空 / 平多）</option>
+          </select>
+          <input id="meFutQty" type="number" step="0.1" min="0" placeholder="手数">
+          <input id="meFutPrice" type="number" step="1" min="0" placeholder="限价（0=对手价）">
+          <button id="meFutOrder" class="primary">挂单</button>
+        </div>
+        <div class="field-note">限价单会挂在盘口上等成交；限价离现价超过 ±8% 会被夹到边界。同一方向同一品种同时只允许一笔挂单。</div>
+      </div>
+      <div class="detail-section" id="meHome" style="display:none"><h3>安家（破产流浪后重新出发）</h3>
+        <div class="trade-form">
+          <button id="meHouseBuy" class="primary">买下 1 级小屋</button>
+          <button id="meHouseRent" class="ctl">先租 1 级小屋</button>
+        </div>
+        <div class="field-note" id="meHomeNote">无房时库容为 0，现货买入与囤货都会受限。攒够钱后可以自己决定买房或租房；系统不会替你花这笔钱。</div>
+      </div>
+      <div class="detail-section"><h3>我的挂单</h3><div id="meOrders"></div></div>
+      <div class="detail-section"><h3>持仓 / 仓库</h3><div id="meHoldings" class="diary"></div></div>
+    </div>
+  </div>
+
+  <!-- 回放结束：询问是否继续该存档 -->
+  <div id="replayEndModal" class="modal hidden">
+    <div class="modal-content">
+      <h2><span data-ic="history"></span>回放结束</h2>
+      <p class="hint" id="replayEndText"></p>
+      <div class="settings-actions">
+        <button id="rpStay" class="ctl">留在当前存档</button>
+        <button id="rpAgain" class="ctl"><span data-ic="refresh"></span>重新回放</button>
+        <button id="rpContinue" class="primary"><span data-ic="play"></span>继续该存档</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="startupMenu">
+  <div class="sm-shield"></div>
+  <div class="sm-panel">
+    <div data-view="home">
+      <h2 class="sm-view-title">期货小镇</h2>
+      <p class="sm-hint">新建一局小镇，或从历史存档继续。</p>
+      <button class="sm-option primary" id="smNewGame">新建游戏</button>
+      <button class="sm-option" id="smOpenList">历史存档</button>
+    </div>
+    <div data-view="list" hidden>
+      <h2 class="sm-view-title">历史存档</h2>
+      <div id="menuSaveList" class="sm-save-list"></div>
+    </div>
+    <div data-view="empty" hidden>
+      <h2 class="sm-view-title">历史存档</h2>
+      <p class="sm-hint">暂无历史存档</p>
+      <button class="sm-option primary" id="smEmptyNew">新建游戏</button>
+      <button class="sm-option" id="smEmptyBack">返回</button>
+    </div>
+    <div data-view="error" hidden>
+      <h2 class="sm-view-title">历史存档</h2>
+      <p class="sm-hint">存档列表加载失败，请稍后重试。</p>
+      <button class="sm-option primary" id="smErrorRetry">重试</button>
+      <button class="sm-option" id="smErrorBack">返回菜单</button>
+    </div>
+    <div data-view="loading" hidden>
+      <p class="sm-loading" id="smLoadingText">加载中…</p>
+    </div>
+  </div>
+</div>
+<!-- town_json_scene：实景数据改由 /api/scene JSON 下发、JS 按坐标绘制；
+     gentle.js（73KB 静态矩阵）与 terrain.js 仅作为降级兜底，由 app.js 在场景接口失败时动态注入 -->
+<script src="/data/folk.js"></script>
+<script src="/icons.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
