@@ -1,0 +1,100 @@
+name: Release
+
+# 推送 V*/v* 标签时自动构建三平台发布包并创建 GitHub Release
+on:
+  push:
+    tags:
+      - 'V*'
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: linux-amd64
+            exe: futures-town-server
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: linux-arm64
+            exe: futures-town-server
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: windows-x64
+            exe: futures-town-server.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build
+        working-directory: rust-server
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package (linux)
+        if: runner.os == 'Linux'
+        run: |
+          STAGE="futures-town-${{ matrix.artifact }}"
+          mkdir -p "$STAGE/rust-server/data" "$STAGE/rust-server/target/release"
+          cp -r web "$STAGE/web"
+          cp rust-server/data/market-data.json rust-server/data/terrain-grid.json rust-server/data/llm-config.example.json "$STAGE/rust-server/data/"
+          cp rust-server/target/release/futures-town-server "$STAGE/rust-server/target/release/"
+          cp README.md LICENSE start.sh 游戏机制与规则.md "$STAGE/"
+          tar -czf "futures-town-${{ github.ref_name }}-${{ matrix.artifact }}.tar.gz" "$STAGE"
+
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $STAGE = "futures-town-${{ matrix.artifact }}"
+          New-Item -ItemType Directory -Force -Path "$STAGE/rust-server/data", "$STAGE/rust-server/target/release" | Out-Null
+          Copy-Item -Recurse web "$STAGE/web"
+          Copy-Item rust-server/data/market-data.json, rust-server/data/terrain-grid.json, rust-server/data/llm-config.example.json "$STAGE/rust-server/data/"
+          Copy-Item rust-server/target/release/futures-town-server.exe "$STAGE/rust-server/target/release/"
+          Copy-Item README.md, LICENSE "$STAGE/"
+          Set-Content -Path "$STAGE/start.bat" -Value "@echo off`r`ncd /d %~dp0`r`necho 启动期货小镇： http://localhost:8080`r`nrust-server\target\release\futures-town-server.exe" -Encoding UTF8
+          Compress-Archive -Path $STAGE -DestinationPath "futures-town-${{ github.ref_name }}-${{ matrix.artifact }}.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: futures-town-${{ github.ref_name }}-*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Create Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 期货小镇 ${{ github.ref_name }}
+          body: |
+            三平台预编译发布包（解压后运行 start.sh 或 start.bat，浏览器打开 http://localhost:8080）。
+
+            | 平台 | 包 |
+            |---|---|
+            | Linux x86_64 | `futures-town-V0.0.1-linux-amd64.tar.gz` |
+            | Linux ARM64 | `futures-town-V0.0.1-linux-arm64.tar.gz` |
+            | Windows x64 | `futures-town-V0.0.1-windows-x64.zip` |
+
+            叙事 AI 需先复制 `rust-server/data/llm-config.example.json` 为 `llm-config.json` 填写接口配置，或在设置界面填写。
+          files: futures-town-*linux-amd64.tar.gz, futures-town-*linux-arm64.tar.gz, futures-town-*windows-x64.zip
+          fail_on_unmatched_files: true
