@@ -2,6 +2,8 @@
 
 一个"期货交易员在小镇里生活"的模拟游戏。**全部后端逻辑由 Rust 实现**，前端是原生 Web（HTML/CSS/JS + Canvas 像素地图），不依赖 Convex / PixiJS / React。
 
+![游戏截图](game.png)
+
 ## 架构
 
 ```
