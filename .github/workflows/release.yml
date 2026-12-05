@@ -2,6 +2,7 @@ name: Release
 
 # 推送 V*/v* 标签时自动构建三平台发布包并创建 GitHub Release
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'V*'
@@ -48,7 +49,7 @@ jobs:
           mkdir -p "$STAGE/rust-server/data" "$STAGE/rust-server/target/release"
           cp -r web "$STAGE/web"
           cp rust-server/data/market-data.json rust-server/data/terrain-grid.json rust-server/data/llm-config.example.json "$STAGE/rust-server/data/"
-          cp rust-server/target/release/futures-town-server "$STAGE/rust-server/target/release/"
+          cp rust-server/target/${{ matrix.target }}/release/futures-town-server "$STAGE/rust-server/target/release/"
           cp README.md LICENSE start.sh 游戏机制与规则.md "$STAGE/"
           tar -czf "futures-town-${{ github.ref_name }}-${{ matrix.artifact }}.tar.gz" "$STAGE"
 
@@ -60,7 +61,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$STAGE/rust-server/data", "$STAGE/rust-server/target/release" | Out-Null
           Copy-Item -Recurse web "$STAGE/web"
           Copy-Item rust-server/data/market-data.json, rust-server/data/terrain-grid.json, rust-server/data/llm-config.example.json "$STAGE/rust-server/data/"
-          Copy-Item rust-server/target/release/futures-town-server.exe "$STAGE/rust-server/target/release/"
+          Copy-Item rust-server/target/x86_64-pc-windows-msvc/release/futures-town-server.exe "$STAGE/rust-server/target/release/"
           Copy-Item README.md, LICENSE "$STAGE/"
           Set-Content -Path "$STAGE/start.bat" -Value "@echo off`r`ncd /d %~dp0`r`necho 启动期货小镇： http://localhost:8080`r`nrust-server\target\release\futures-town-server.exe" -Encoding UTF8
           Compress-Archive -Path $STAGE -DestinationPath "futures-town-${{ github.ref_name }}-${{ matrix.artifact }}.zip"
