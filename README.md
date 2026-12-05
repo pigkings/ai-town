@@ -154,4 +154,4 @@ node tools/gen-terrain-grid.mjs
 
 ## 规则文档
 
-完整游戏机制、数值与修复清单见 [`游戏机制与规则.md`](游戏机制与规则.md)。原 TypeScript 版本（Convex + PixiJS）备份在工作区 `ai-town_backup/`，仅供像素资源与规则对照，不参与运行。
+完整游戏机制、数值与修复清单见 [`游戏机制与规则.md`](游戏机制与规则.md)。
